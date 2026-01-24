@@ -7,7 +7,7 @@ import chalk from 'chalk'
 import {type Mutex} from '@wicle/mutex'
 import type Vinyl from 'vinyl'
 
-const blue = chalk.blue
+const {blue} = chalk
 
 export type LoggerFunction = (message?: any, ...optionalParameters: any[]) => void
 

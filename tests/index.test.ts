@@ -3,7 +3,6 @@ import process from 'node:process'
 import {fileURLToPath} from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
-import {Writable} from 'streamx'
 import Vinyl from 'vinyl'
 import stripAnsi from 'strip-ansi'
 import {pEvent} from 'p-event'
@@ -12,7 +11,7 @@ import {beforeEach, test, expect, vi} from 'vitest'
 import debug from '../src/index.js'
 
 const __pathname = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__pathname)
+const __dirname = path.dirname(__pathname) as string
 
 const file = new Vinyl({
     cwd: __dirname,
@@ -25,7 +24,7 @@ const file = new Vinyl({
 let messages: string[] = []
 
 function logger(message: string) {
-    messages.push(stripAnsi(message))
+    messages.push(stripAnsi(message) as string)
 }
 
 beforeEach(() => {
@@ -41,7 +40,7 @@ test('output debug info', async () => {
     stream.end(file)
     await finish
 
-    expect(messages[0]).toBe('unicorn: test/foo.js')
+    expect(messages[0]).toBe('unicorn: tests/foo.js')
 })
 
 test('output singular item count', async () => {
@@ -149,9 +148,9 @@ test('mutex sync output', async () => {
     await finish2
 
     // Output should come in order (unicon1, unicon2, ...)
-    expect(messages[0]).toBe('unicorn1: test/foo.js')
+    expect(messages[0]).toBe('unicorn1: tests/foo.js')
     expect(messages[1]).toBe('unicorn1: 1 item')
-    expect(messages[2]).toBe('unicorn2: test/foo.js')
+    expect(messages[2]).toBe('unicorn2: tests/foo.js')
     expect(messages[3]).toBe('unicorn2: 1 item')
 })
 
@@ -171,7 +170,7 @@ test('output with verbose option enabled', async () => {
     stream.end(file)
     await finish
 
-    expect(messages[0].includes('stat: ')).toBeTruthy()
+    expect(messages[0]?.includes('stat: ')).toBeTruthy()
 })
 
 test('output null file with verbose message', async () => {
@@ -181,5 +180,5 @@ test('output null file with verbose message', async () => {
     stream.end(new Vinyl({}))
     await finish
 
-    expect(messages[0].includes('path: ')).toBeFalsy()
+    expect(messages[0]?.includes('path: ')).toBeFalsy()
 })
