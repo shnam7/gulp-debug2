@@ -8,7 +8,7 @@ import { pEvent } from "p-event";
 import stripAnsi from "strip-ansi";
 import Vinyl from "vinyl";
 import { beforeEach, expect, test, vi } from "vitest";
-import debug from "../src/index.js";
+import debug from "../src/index.ts";
 
 const __pathname = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__pathname) as string;
@@ -23,7 +23,7 @@ const file = new Vinyl({
 
 let messages: string[] = [];
 
-function logger(message: string) {
+function logger(message: string = "") {
   messages.push(stripAnsi(message) as string);
 }
 
