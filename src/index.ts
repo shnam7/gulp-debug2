@@ -50,15 +50,27 @@ export default function gulpDebug(
   }
 
   let count = 0;
+  let mutexLocked = false;
+  let mutexUnlocked = false;
+
+  function unlockMutex() {
+    if (mutexLocked && !mutexUnlocked) {
+      mutexUnlocked = true;
+      options.mutex?.unlock();
+    }
+  }
 
   async function transform(file: Vinyl, _enc: BufferEncoding, callback: TransformCallback) {
-    if (count === 0) await options.mutex?.lock();
+    if (count === 0 && options.mutex) {
+      await options.mutex.lock();
+      mutexLocked = true;
+    }
 
     if (options.showFiles) {
       const full =
         "\n" +
-        ("cwd:   " + blue(tildify(file.cwd))) + // Vinyl make cwd always n ot empty
-        ("\nbase:  " + blue(tildify(file.base))) + // base is also not empty
+        ("cwd:   " + blue(tildify(file.cwd))) +
+        ("\nbase:  " + blue(tildify(file.base))) +
         (file.path ? `\npath:  ${blue(tildify(file.path))}` : "") +
         (file.stat && options.verbose
           ? "\nstat:  " +
@@ -66,7 +78,11 @@ export default function gulpDebug(
           : "") +
         "\n";
 
-      const output = options.minimal ? blue(path.relative(process.cwd(), file.path)) : full;
+      const output = options.minimal
+        ? file.path
+          ? blue(path.relative(process.cwd(), file.path))
+          : ""
+        : full;
 
       if (options.logger) options.logger(`${options.title} ${output}`);
     }
@@ -80,9 +96,11 @@ export default function gulpDebug(
       options.logger(`${options.title} ${chalk.green(`${count} item${count === 1 ? "" : "s"}`)}`);
     }
 
-    options.mutex?.unlock();
+    unlockMutex();
     callback();
   }
 
-  return new Transform({ objectMode: true, highWaterMark: 16, transform, flush });
+  const stream = new Transform({ objectMode: true, highWaterMark: 16, transform, flush });
+  stream.on("close", unlockMutex);
+  return stream;
 }

@@ -46,7 +46,7 @@ gulp.src('./src/*.js').pipe(debug('jsFiles:', { logger: ... }))
 gulp.src('./src/*.js').pipe(debug('step1:')).pipe(...).pipe(debug('step2:'))
 ```
 
-Multiple debug() calls usally displays output in mixed way.
+Multiple debug() calls usually display output in a mixed way.
 In the example above, output from 'step1' and 'step2' are mixed and not in order.
 
 To have the output in ordered way, you can use [@wicle/mutex](https://github.com/shnam7/wicle-mutex).
@@ -63,7 +63,7 @@ gulp.src('./src/*.js')
     .pipe(debug('step2:', {mutex}))
 ```
 
-Then, all the output from 'step2' will come after all the output form 'step1'.
+Then, all the output from 'step2' will come after all the output from 'step1'.
 
 ## License
 

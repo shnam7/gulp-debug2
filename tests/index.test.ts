@@ -7,7 +7,7 @@ import { Mutex } from "@wicle/mutex";
 import { pEvent } from "p-event";
 import stripAnsi from "strip-ansi";
 import Vinyl from "vinyl";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import debug from "../src/index.ts";
 
 const __pathname = fileURLToPath(import.meta.url);
@@ -22,6 +22,7 @@ const file = new Vinyl({
 });
 
 let messages: string[] = [];
+const originalArgv = [...process.argv];
 
 function logger(message: string = "") {
   messages.push(stripAnsi(message) as string);
@@ -29,6 +30,11 @@ function logger(message: string = "") {
 
 beforeEach(() => {
   messages = [];
+});
+
+afterEach(() => {
+  process.argv = [...originalArgv];
+  vi.restoreAllMocks();
 });
 
 test("output debug info", async () => {
@@ -97,7 +103,7 @@ test("do not output file names when `showFiles` is false", async () => {
 
 test("using the default logger", async () => {
   let lastMessage = "";
-  const consoleMock = vi.spyOn(console, "log").mockImplementation((m: string) => {
+  vi.spyOn(console, "log").mockImplementation((m: string) => {
     lastMessage = stripAnsi(m);
   });
 
@@ -107,7 +113,6 @@ test("using the default logger", async () => {
   await finish;
 
   expect(lastMessage).toBe("gulp-debug: 1 item");
-  consoleMock.mockReset();
 });
 
 test("do not output count when `showCount` is false", async () => {
@@ -122,7 +127,7 @@ test("do not output count when `showCount` is false", async () => {
   stream.end(file);
   await finish;
 
-  expect(messages.at(-1)).not.toBe("unicorn: 1 item");
+  expect(messages).toEqual(["unicorn: tests/foo.js", "unicorn: tests/foo.js"]);
 });
 
 test("mutex sync output", async () => {
@@ -154,13 +159,45 @@ test("mutex sync output", async () => {
   expect(messages[3]).toBe("unicorn2: 1 item");
 });
 
+test("does not unlock mutex for an empty stream", async () => {
+  const mutex = new Mutex();
+  const emptyStream = debug({ logger, mutex });
+  const finishEmptyStream = pEvent(emptyStream, "finish");
+
+  emptyStream.end();
+  await finishEmptyStream;
+
+  const stream = debug({ logger, title: "unicorn:", mutex });
+  const finish = pEvent(stream, "finish");
+  stream.end(file);
+  await finish;
+
+  expect(messages).toEqual(["gulp-debug: 0 items", "unicorn: tests/foo.js", "unicorn: 1 item"]);
+});
+
+test("unlocks mutex when stream is destroyed", async () => {
+  const mutex = new Mutex();
+  const unlock = vi.spyOn(mutex, "unlock");
+  const stream = debug({ logger, mutex });
+  const close = new Promise<void>((resolve) => stream.once("close", resolve));
+  const transformed = pEvent(stream, "data");
+
+  stream.on("error", () => {});
+  stream.write(file);
+  await transformed;
+  stream.destroy(new Error("test error"));
+  await close;
+
+  expect(unlock).toHaveBeenCalledTimes(1);
+});
+
 test("accept string in place of options", async () => {
   const stream = debug("unicorn-1:", { logger });
   const finish = pEvent(stream, "finish");
   stream.end(file);
   await finish;
 
-  expect(messages[0], "unicorn: test/foo.js");
+  expect(messages[0]).toBe("unicorn-1: tests/foo.js");
 });
 
 test("output with verbose option enabled", async () => {
@@ -173,7 +210,7 @@ test("output with verbose option enabled", async () => {
   expect(messages[0]?.includes("stat: ")).toBeTruthy();
 });
 
-test("output null file with verbose message", async () => {
+test("output file without a path with verbose message", async () => {
   process.argv.push("--verbose");
   const stream = debug("unicorn:", { logger });
   const finish = pEvent(stream, "finish");
@@ -181,4 +218,13 @@ test("output null file with verbose message", async () => {
   await finish;
 
   expect(messages[0]?.includes("path: ")).toBeFalsy();
+});
+
+test("output file without a path in minimal mode", async () => {
+  const stream = debug({ logger, title: "unicorn:" });
+  const finish = pEvent(stream, "finish");
+  stream.end(new Vinyl({}));
+  await finish;
+
+  expect(messages[0]).toBe("unicorn: ");
 });
